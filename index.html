@@ -369,6 +369,19 @@ const VILLAGE_COLS=[
 function headerOf(f){return f.group ? f.code+' '+f.group+': '+f.label : f.code+' '+f.label;}
 const COLS=F.filter(f=>f.type!=='photo'&&!f.ui).map(f=>({k:f.k,header:headerOf(f),f:f})).concat([{k:'uid',header:'Server ID'},{k:'entered_at',header:'Entered at'}]);
 const HEADER_TO_KEY={}; COLS.forEach(c=>{HEADER_TO_KEY[c.header.toLowerCase()]=c.k;});
+// Also understand: headers without the code number ("સર્વે ID"), and the Excel downloaded from the admin page.
+COLS.forEach(c=>{ if(c.f&&c.f.label){ const l=c.f.label.toLowerCase(); if(!(l in HEADER_TO_KEY)) HEADER_TO_KEY[l]=c.k; } });
+const HEADER_ALIAS={'સર્વે id':'survey_id','સર્વે તારીખ':'survey_date','સર્વેયર':'surveyor','સર્વેયર મોબાઈલ':'surveyor_mobile','મોબાઈલ':'mobile','કુલ સભ્ય':'total',
+  'કાચા આવાસનું વર્ણન':'kacha','જર્જરિત-વર્ષ':'dil_year','જર્જરિત-યોજના':'dil_scheme','ક્ષેત્રફળ/કેવી રીતે':'land_area','પાત્રતા':'elig','પાત્રતા-કેવી રીતે':'elig_why','વાર્ષિક આવક':'income',
+  'આવકનો સ્ત્રોત':'src','અન્ય યોજના/લાભ':'other','કઈ યોજના':'other_why','મિલકત-આગળ':'prop_front','મિલકત-પાછળ':'prop_back','મિલકત-ડાબી બાજુ':'prop_left','મિલકત-જમણી બાજુ':'prop_right',
+  'જાતિ પ્રમાણપત્ર':'castecert','આવક પ્રમાણપત્ર':'inccert','survey id':'survey_id','server id':'uid'};
+Object.keys(HEADER_ALIAS).forEach(h=>{ HEADER_TO_KEY[h]=HEADER_ALIAS[h]; });
+function headerKey(h){
+  h=String(h).trim().toLowerCase().replace(/\s+/g,' ');
+  if(HEADER_TO_KEY[h]) return HEADER_TO_KEY[h];
+  const m=/^[a-z]?\d+\s+(.*)$/.exec(h); if(m&&HEADER_TO_KEY[m[1]]) return HEADER_TO_KEY[m[1]];   // "A1 સર્વે ID" -> "સર્વે id"
+  return '';
+}
 
 const lc=s=>String(s==null?'':s).trim().toLowerCase();
 function isVisible(f,v){return !f.when || f.when(v);}
@@ -423,7 +436,9 @@ function rowValues(rec){
 function rowToRecord(row,now){
   const rec={}; let any=false;
   Object.keys(row).forEach(h=>{
-    const k=HEADER_TO_KEY[String(h).trim().toLowerCase()];
+    const hl=String(h).trim().toLowerCase();
+    if(hl==='latitude'||hl==='longitude'){ rec['__'+hl]=row[h]; return; }
+    const k=headerKey(h);
     if(!k) return;
     let v=row[h];
     if(k==='survey_date') v=parseDateAny(v);
@@ -431,6 +446,8 @@ function rowToRecord(row,now){
     else v=v==null?'':String(v).trim();
     rec[k]=v; if(k!=='entered_at' && v) any=true;
   });
+  if(rec.__latitude!==undefined&&rec.__longitude!==undefined&&!rec.gps&&String(rec.__latitude).trim()!==''&&String(rec.__longitude).trim()!=='') rec.gps=String(rec.__latitude).trim()+', '+String(rec.__longitude).trim();
+  delete rec.__latitude; delete rec.__longitude;
   if(!any || !rec.survey_id) return null;
   F.forEach(f=>{ if(rec[f.k]==null) rec[f.k]=''; });
   if(!rec.entered_at) rec.entered_at=now.toISOString();
@@ -1443,7 +1460,7 @@ function toRow(e,pr){
 }
 async function pushOne(e,pr){
   const uid=SS().uid; const up=Object.assign({},e.up||{});
-  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){}
+  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){ throw new Error('ફોટા વાંચી શકાયા નથી — ફરી પ્રયત્ન થશે'); }
   for(let i=0;i<bl.length;i++){
     const key=slotKey(bl[i],i), path=uid+'/'+e.uid+'/'+key+'.jpg';
     const res=await fetch(CFG.url+'/storage/v1/object/survey-photos/'+path,{method:'POST',headers:await H({'Content-Type':'image/jpeg','x-upsert':'true'}),body:bl[i]});
