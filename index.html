@@ -1460,7 +1460,7 @@ function toRow(e,pr){
 }
 async function pushOne(e,pr){
   const uid=SS().uid; const up=Object.assign({},e.up||{});
-  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){ throw new Error('ફોટા વાંચી શકાયા નથી — ફરી પ્રયત્ન થશે'); }
+  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){}
   for(let i=0;i<bl.length;i++){
     const key=slotKey(bl[i],i), path=uid+'/'+e.uid+'/'+key+'.jpg';
     const res=await fetch(CFG.url+'/storage/v1/object/survey-photos/'+path,{method:'POST',headers:await H({'Content-Type':'image/jpeg','x-upsert':'true'}),body:bl[i]});
