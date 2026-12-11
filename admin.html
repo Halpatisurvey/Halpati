@@ -120,7 +120,7 @@ const COLS=[["ક્રમ",(r,i)=>i],["સર્વે ID",r=>r.survey_id],["�
 ["સંમતિ પત્રક ફોટો",r=>yn(r.photos,"samadhi")],["કુટુંબ સંમતિ પત્રક ફોટો",r=>yn(r.photos,"consent_doc")],["આકારણી ફોટો",r=>yn(r.photos,"akarani")],["સ્થળનો ફોટો",r=>yn(r.photos,"gps_photo")],["જર્જરિત આવાસ",r=>r.dil],["જર્જરિત હુકમ ફોટો",r=>yn(r.photos,"dil_doc")],["જાતિ પ્રમાણપત્ર ફોટો",r=>yn(r.photos,"castecert_doc")],["આવક પ્રમાણપત્ર ફોટો",r=>yn(r.photos,"inccert_doc")],
 ["સર્વર પર ક્યારે",r=>r.synced_at?new Date(r.synced_at).toLocaleString("en-IN"):""]];
 const SRCO=['ખેતી','ખેત મજૂરી','સ્થળાંતર મજૂરી','મજૂરી','સરકારી નોકરી','ખાનગી નોકરી','દુકાન','ભાગે જમીન','ઘરકામ','બીજાના ઘરના કામ','અન્ય'];
-const XCOLS=(()=>{const i=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;const ex=SRCO.map(o=>[o,r=>(r.src||[]).includes(o)?'હા':'ના']).concat([['અન્ય (લખેલ)',r=>r.src_other||'']]);return COLS.slice(0,i).concat(ex,COLS.slice(i))})();
+const XCOLS=(()=>{const i=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;const ex=SRCO.map(o=>[o,r=>(r.src||[]).includes(o)?o:'-']).concat([['અન્ય (લખેલ)',r=>r.src_other||'-']]);return COLS.slice(0,i).concat(ex,COLS.slice(i))})();
 const SRC0=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;
 // two header rows: row 1 = big heading over the income-source options, row 2 = option names
 function mkSheet(rows,start,blankPh){const hdr=XCOLS.map(x=>x[0]),g=XCOLS.map((x,i)=>i===SRC0?'આવકના સ્ત્રોત':'');
