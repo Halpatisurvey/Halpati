@@ -120,7 +120,12 @@ const COLS=[["ક્રમ",(r,i)=>i],["સર્વે ID",r=>r.survey_id],["�
 ["સંમતિ પત્રક ફોટો",r=>yn(r.photos,"samadhi")],["કુટુંબ સંમતિ પત્રક ફોટો",r=>yn(r.photos,"consent_doc")],["આકારણી ફોટો",r=>yn(r.photos,"akarani")],["સ્થળનો ફોટો",r=>yn(r.photos,"gps_photo")],["જર્જરિત આવાસ",r=>r.dil],["જર્જરિત હુકમ ફોટો",r=>yn(r.photos,"dil_doc")],["જાતિ પ્રમાણપત્ર ફોટો",r=>yn(r.photos,"castecert_doc")],["આવક પ્રમાણપત્ર ફોટો",r=>yn(r.photos,"inccert_doc")],
 ["સર્વર પર ક્યારે",r=>r.synced_at?new Date(r.synced_at).toLocaleString("en-IN"):""]];
 const SRCO=['ખેતી','ખેત મજૂરી','સ્થળાંતર મજૂરી','મજૂરી','સરકારી નોકરી','ખાનગી નોકરી','દુકાન','ભાગે જમીન','ઘરકામ','બીજાના ઘરના કામ','અન્ય'];
-const XCOLS=(()=>{const i=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;const ex=SRCO.map(o=>['સ્ત્રોત: '+o,r=>(r.src||[]).includes(o)?'હા':'ના']).concat([['સ્ત્રોત: અન્ય (લખેલ)',r=>r.src_other||'']]);return COLS.slice(0,i).concat(ex,COLS.slice(i))})();
+const XCOLS=(()=>{const i=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;const ex=SRCO.map(o=>[o,r=>(r.src||[]).includes(o)?'હા':'ના']).concat([['અન્ય (લખેલ)',r=>r.src_other||'']]);return COLS.slice(0,i).concat(ex,COLS.slice(i))})();
+const SRC0=COLS.findIndex(c=>c[0]==='આવકનો સ્ત્રોત')+1;
+// two header rows: row 1 = big heading over the income-source options, row 2 = option names
+function mkSheet(rows,start,blankPh){const hdr=XCOLS.map(x=>x[0]),g=XCOLS.map((x,i)=>i===SRC0?'આવકના સ્ત્રોત':'');
+ const aoa=[g,hdr].concat(rows.map((r,i)=>XCOLS.map(([h,f])=>blankPh&&PHCOL[h]?'':f(r,start+i))));
+ const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!merges']=[{s:{r:0,c:SRC0},e:{r:0,c:SRC0+SRCO.length}}];return ws}
 const SEL="uid,survey_id,survey_date,surveyor_code,surveyor_name,surveyor_mobile,name,mobile,male,female,total,caste,consent,consent_rel,district,taluka,village,house,kacha,dil,dil_year,dil_scheme,own,land_type,land_area,elig,elig_why,income,src,src_other,prop_front,prop_back,prop_left,prop_right,castecert,inccert,gps_lat,gps_lng,photos,photo_count,synced_at";
 const filt=()=>{const p=[],f=(k,v)=>v&&p.push(k+"=eq."+encodeURIComponent(v));f("district",$("#fd").value);f("taluka",$("#ft").value);f("surveyor_code",$("#fs").value);
  if($("#f1").value)p.push("survey_date=gte."+$("#f1").value);if($("#f2").value)p.push("survey_date=lte."+$("#f2").value);return p.join("&")};
@@ -130,8 +135,7 @@ async function exportRows(table,q,fname){
  const total=+(c.headers.get("content-range")||"*/0").split("/")[1]||0;
  if(!total){m.textContent="આ ફિલ્ટરમાં કોઈ નોંધ નથી";return}
  const PART=40000;let part=1,rows=[],got=0;
- const flush=()=>{const data=rows.map((r,i)=>{const o={};XCOLS.forEach(([h,f])=>o[h]=f(r,got-rows.length+i+1));return o});
-  const ws=XLSX.utils.json_to_sheet(data);ws["!cols"]=XCOLS.map(([h])=>({wch:Math.max(10,Math.min(28,h.length+6))}));ws["!freeze"]={xSplit:0,ySplit:1};
+ const flush=()=>{const ws=mkSheet(rows,got-rows.length+1,false);ws["!cols"]=XCOLS.map(([h])=>({wch:Math.max(10,Math.min(28,h.length+6))}));ws["!freeze"]={xSplit:0,ySplit:2};
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Survey");
   const name=`${fname}${total>PART?"-part"+part:""}-${new Date().toISOString().slice(0,10)}.xlsx`;XLSX.writeFile(wb,name);part++;rows=[]};
  for(let o=0;o<total;o+=1000){
@@ -195,12 +199,11 @@ async function exportPhotos(){
    try{const s=await api("/storage/v1/object/sign/survey-photos",{method:"POST",body:JSON.stringify({expiresIn:3600,paths:part.map(j=>j.p)})});(s||[]).forEach(x=>{if(x.signedURL)signed[x.path]=CFG.url+"/storage/v1"+x.signedURL})}catch(e){}}
   await pool(jobs,6,async j=>{
    try{const u=signed[j.p];if(!u||colOf[j.k]==null)return;const rs=await fetch(u);if(!rs.ok)return;const im=await shrinkBlob(await rs.blob());
-    pics.push({row:j.ri+1,col:colOf[j.k],bytes:im.bytes,w:im.w,h:im.h,descr:(j.r.survey_id||"")+" "+j.k})}catch(e){}
+    pics.push({row:j.ri+2,col:colOf[j.k],bytes:im.bytes,w:im.w,h:im.h,descr:(j.r.survey_id||"")+" "+j.k})}catch(e){}
    m.textContent=`ફાઇલ ${pt+1}/${parts}: ફોટા લાવી રહ્યા છીએ… ${++done}/${jobs.length}`});
-  const data=rows.map((r,i)=>{const o={};XCOLS.forEach(([h,f])=>o[h]=PHCOL[h]?"":f(r,pt*N+i+1));return o});
-  const ws=XLSX.utils.json_to_sheet(data,{header:hdr});
+  const ws=mkSheet(rows,pt*N+1,true);
   ws["!cols"]=XCOLS.map(([h])=>({wch:PHCOL[h]?26:Math.max(10,Math.min(28,h.length+6))}));
-  ws["!rows"]=[{hpt:30}].concat(rows.map(()=>({hpt:108})));
+  ws["!rows"]=[{hpt:24},{hpt:30}].concat(rows.map(()=>({hpt:108})));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Survey");
   const out=XLSX.write(wb,{type:"array",bookType:"xlsx"});
   saveBlob(pics.length?embedPics(out,pics):out,`halpati-photos-part${pt+1}of${parts}-${day}.xlsx`);
