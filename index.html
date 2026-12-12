@@ -476,7 +476,8 @@ const PH_AT=COLS.findIndex(c=>c.k==='photo')+1;
 function colOf(k){ const i=COLS.findIndex(c=>c.k===k); return i<0?i:i+(i>=PH_AT?XL_NPH:0); }
 function insPh(arr,f){ return arr.slice(0,PH_AT).concat(Array.from({length:XL_NPH},(_,i)=>f(i))).concat(arr.slice(PH_AT)); }
 // one extra column per income-source option, added at the END of 'All Entries' (nothing else moves)
-const SRC_X=SRC.map(o=>({h:o,f:r=>srcHas(r,o)?o:'-'})).concat([{h:'અન્ય (લખેલ)',f:r=>String(r.src_other||'')||'-'}]);
+// income sources: each chosen option goes in its OWN cell (first choice, second choice ...), under one big heading
+const srcCellsP=r=>{ const have=String(r.src||'').split(/\s*,\s*/).filter(x=>x&&x!=='N/A'); const o=SRC.filter(x=>have.indexOf(x)>=0); have.forEach(x=>{ if(o.indexOf(x)<0) o.push(x); }); return o.map(x=>x==='અન્ય'&&r.src_other?'અન્ય ('+r.src_other+')':x); };
 const HDR_ROWS=2; // row 1 = big heading 'આવકના સ્ત્રોત' over the option columns, row 2 = column names
 function buildWorkbook(rows,X){
   const SHEET='All Entries';
@@ -489,19 +490,21 @@ function buildWorkbook(rows,X){
   const TITLE={font:{bold:true,sz:14}}, BOLD={font:{bold:true}}, MUTED={font:{italic:true,color:{rgb:'56675E'}}};
 
   // Sheet 1: All Entries
-  const head=insPh(COLS.map(c=>c.header),i=>'ફોટો: '+SLOTS[i].l).concat(SRC_X.map(x=>x.h));
+  const SK=Math.max(1,Math.max.apply(null,rows.map(r=>srcCellsP(r).length).concat([1])));
+  const head=insPh(COLS.map(c=>c.header),i=>'ફોટો: '+SLOTS[i].l).concat(Array.from({length:SK},(_,i)=>'સ્ત્રોત '+(i+1)));
   const SRC0=COLS.length+XL_NPH, grp=head.map(()=>null); grp[SRC0]='આવકના સ્ત્રોત';
-  const aoa=[grp,head].concat(rows.map(r=>insPh(rowValues(r),()=>'').concat(SRC_X.map(x=>x.f(r)))));
+  const aoa=[grp,head].concat(rows.map(r=>{ const sc=srcCellsP(r); return insPh(rowValues(r),()=>'').concat(Array.from({length:SK},(_,i)=>sc[i]||'')); }));
   const ws1=X.utils.aoa_to_sheet(aoa);
   head.forEach((h,i)=>{const a=X.utils.encode_cell({r:1,c:i}); if(ws1[a]) ws1[a].s=HDR;});
-  { const a=X.utils.encode_cell({r:0,c:SRC0}); if(ws1[a]) ws1[a].s=Object.assign({},HDR,{alignment:{vertical:'center',horizontal:'center'},font:{bold:true,sz:13,color:{rgb:'FFFFFF'}}}); ws1['!merges']=[{s:{r:0,c:SRC0},e:{r:0,c:SRC0+SRC_X.length-1}}]; }
+  { const a=X.utils.encode_cell({r:0,c:SRC0}); if(ws1[a]) ws1[a].s=Object.assign({},HDR,{alignment:{vertical:'center',horizontal:'center'},font:{bold:true,sz:13,color:{rgb:'FFFFFF'}}}); if(SK>1) ws1['!merges']=[{s:{r:0,c:SRC0},e:{r:0,c:SRC0+SK-1}}]; }
   ws1['!cols']=insPh(COLS.map(c=>{
     const f=c.f; let w=16;
     if(!f) w=18; else if(f.type==='textarea') w=38; else if(f.k==='survey_id') w=16; else if(f.type==='text') w=22; else if(f.opts) w=Math.max(14,Math.min(26,Math.max.apply(null,f.opts.map(o=>o.length))+4));
     return {wch:w};
-  }),()=>({wch:30})).concat(SRC_X.map(()=>({wch:16})));
+  }),()=>({wch:30})).concat(Array.from({length:SK},()=>({wch:22})));
+  if(ws1['!cols'][colIdx.src]) ws1['!cols'][colIdx.src].hidden=true; // the old 'all in one box' column stays hidden (needed only to restore entries from this file)
   ws1['!rows']=[{hpt:24},{hpt:48}];
-  ws1['!autofilter']={ref:'A2:'+colLetter(COLS.length-1+XL_NPH+SRC_X.length)+String(Math.max(3,rows.length+2))};
+  ws1['!autofilter']={ref:'A2:'+colLetter(COLS.length-1+XL_NPH+SK)+String(Math.max(3,rows.length+2))};
 
   // Sheet 2: Summary
   const ws2={}; const merges=[]; let maxR=0;
@@ -540,6 +543,11 @@ function buildWorkbook(rows,X){
       r++;
     });
   });
+  r++; put(r,0,S('આવકના સ્ત્રોત (એક કરતા વધુ પસંદગી)',BOLD)); r++;
+  { const rng="'"+SHEET+"'!$"+colLetter(SRC0)+':$'+colLetter(SRC0+SK-1);
+    SRC.forEach(o=>{ const n=rows.filter(x=>srcCellsP(x).some(c=>c===o||c.indexOf(o+' (')===0)).length;
+      put(r,3,S(o)); put(r,4,{t:'n',f:'COUNTIF('+rng+',"'+o+'")'+(o==='અન્ય'?'+COUNTIF('+rng+',"'+o+' (*")':''),v:n});
+      put(r,5,{t:'n',f:'IF('+T+'=0,0,E'+(r+1)+'/'+T+')',v:total?n/total:0,z:'0.0%'}); r++; }); }
   ws2['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:maxR,c:5}});
   ws2['!cols']=[{wch:34},{wch:6},{wch:56},{wch:30},{wch:9},{wch:13}];
 
