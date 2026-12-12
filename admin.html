@@ -45,7 +45,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
    <div><label>તારીખથી</label><input type="date" id="f1"></div>
    <div><label>તારીખ સુધી</label><input type="date" id="f2"></div>
    <button class="b" id="xl">Excel ડાઉનલોડ</button>
-   <button class="b" id="xz">⚡ ફોટા ZIP (ઝડપી)</button> <button class="b" id="xp">📷 ફોટા સાથે Excel (ધીમું)</button> <label style="display:inline-block">એક ફાઇલમાં નોંધ <input id="xn" type="number" min="50" max="1000" value="300" style="width:80px"></label> <label style="display:inline-block">ભાગ નંબરથી શરૂ કરો <input id="xs" type="number" min="1" value="1" style="width:70px"></label>
+   <button class="b" id="xz">⚡ એન્ટ્રી + ફોટા ZIP (ઝડપી)</button> <button class="b" id="xp">📷 ફોટા સાથે Excel (ધીમું)</button> <label style="display:inline-block">એક ફાઇલમાં નોંધ <input id="xn" type="number" min="50" max="1000" value="300" style="width:80px"></label> <label style="display:inline-block">ભાગ નંબરથી શરૂ કરો <input id="xs" type="number" min="1" value="1" style="width:70px"></label>
    <button id="xd">ડુપ્લિકેટ મોબાઈલ</button>
   </div>
   <p class="msg" id="xm">ફિલ્ટર પસંદ કરો અથવા ખાલી રાખો (બધી નોંધ). 40,000 થી વધુ નોંધ હોય તો ફાઇલ ભાગોમાં (part1, part2…) આવશે.</p>
@@ -183,6 +183,13 @@ async function shrinkBlob(b,max=900){
  const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(bm,0,0,w,h);
  const o=await new Promise(r=>c.toBlob(r,"image/jpeg",.75));return{bytes:new Uint8Array(await o.arrayBuffer()),w,h};
 }
+// FAST path: photos made by the app are already small JPEGs, so they are put in the Excel as they are (no re-drawing = much faster).
+function jpegSize(a){if(a[0]!==0xFF||a[1]!==0xD8)return null;let i=2;while(i+9<a.length){if(a[i]!==0xFF){i++;continue}const m=a[i+1];if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC)return{h:(a[i+5]<<8)|a[i+6],w:(a[i+7]<<8)|a[i+8]};if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue}i+=2+((a[i+2]<<8)|a[i+3])}return null}
+async function prepImage(b){
+ const buf=new Uint8Array(await b.arrayBuffer()),d=jpegSize(buf);
+ if(d&&d.w>0&&d.h>0&&buf.length<=260000&&Math.max(d.w,d.h)<=1300)return{bytes:buf,w:d.w,h:d.h};
+ return shrinkBlob(b,800);
+}
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const x=items[i++];await fn(x)}}))}
 const zT=(z,p)=>{const i=z.FullPaths.indexOf(z.FullPaths[0]+p);return i<0?null:new TextDecoder().decode(z.FileIndex[i].content)};
 const zS=(z,p,t)=>{const b=new TextEncoder().encode(t),i=z.FullPaths.indexOf(z.FullPaths[0]+p);if(i>=0){z.FileIndex[i].content=b;z.FileIndex[i].size=b.length}else XLSX.CFB.utils.cfb_add(z,"/"+p,b)};
@@ -223,10 +230,11 @@ async function exportPhotos(){
   const K=srcK(rows),hdr=XCOLS.map(x=>x[0]),colOf={};hdr.forEach((h,i)=>{if(PHCOL[h])colOf[PHCOL[h]]=i+(i>=SRC0?K:0)});
   const pics=[];let done=0;
   const signed={};
-  for(let i=0;i<jobs.length;i+=100){const part=jobs.slice(i,i+100);
-   try{const s=await api("/storage/v1/object/sign/survey-photos",{method:"POST",body:JSON.stringify({expiresIn:3600,paths:part.map(j=>j.p)})});(s||[]).forEach(x=>{if(x.signedURL)signed[x.path]=CFG.url+"/storage/v1"+x.signedURL})}catch(e){}}
-  await pool(jobs,6,async j=>{
-   try{const u=signed[j.p];if(!u||colOf[j.k]==null)return;const rs=await fetch(u);if(!rs.ok)return;const im=await shrinkBlob(await rs.blob());
+  const chunks=[];for(let i=0;i<jobs.length;i+=100)chunks.push(jobs.slice(i,i+100));
+  await pool(chunks,4,async part=>{ // signed links asked 4 groups at a time
+   try{const s=await api("/storage/v1/object/sign/survey-photos",{method:"POST",body:JSON.stringify({expiresIn:3600,paths:part.map(j=>j.p)})});(s||[]).forEach(x=>{if(x.signedURL)signed[x.path]=CFG.url+"/storage/v1"+x.signedURL})}catch(e){}});
+  await pool(jobs,16,async j=>{ // 16 photos at the same time
+   try{const u=signed[j.p];if(!u||colOf[j.k]==null)return;const rs=await fetch(u);if(!rs.ok)return;const im=await prepImage(await rs.blob());
     pics.push({row:j.ri+2,col:colOf[j.k],bytes:im.bytes,w:im.w,h:im.h,descr:(j.r.survey_id||"")+" "+j.k})}catch(e){}
    m.textContent=`ફાઇલ ${pt+1}/${parts}: ફોટા લાવી રહ્યા છીએ… ${++done}/${jobs.length}`});
   const ws=mkSheet(rows,pt*N+1,true);
@@ -265,7 +273,7 @@ async function exportZip(){
  const st=Math.max(1,Math.min(parts,+$("#xs").value||1))-1;let saved=0,photos=0;
  for(let pt=st;pt<parts;pt++){
   m.textContent=`ZIP ${pt+1}/${parts}: ડેટા લાવી રહ્યા છીએ…`;
-  const rows=await api(`/rest/v1/surveys?select=uid,survey_id,photos${q?"&"+q:""}&order=survey_date.asc,uid.asc&limit=${N}&offset=${pt*N}`);
+  const rows=await api(`/rest/v1/surveys?select=${SEL}${q?"&"+q:""}&order=survey_date.asc,uid.asc&limit=${N}&offset=${pt*N}`);
   const jobs=[];rows.forEach(r=>Object.entries(r.photos||{}).forEach(([k,p])=>jobs.push({k,p,sid:String(r.survey_id||r.uid).replace(/[^\w\-]/g,"_")})));
   const signed={};
   for(let i=0;i<jobs.length;i+=100){const part=jobs.slice(i,i+100);
@@ -274,10 +282,13 @@ async function exportZip(){
   await pool(jobs,8,async j=>{
    try{const u=signed[j.p];if(u){const rs=await fetch(u);if(rs.ok)files.push({name:j.sid+"/"+String(j.k).replace(/[^\w\-]/g,"_")+".jpg",bytes:new Uint8Array(await rs.arrayBuffer())})}}catch(e){}
    m.textContent=`ZIP ${pt+1}/${parts}: ફોટા લાવી રહ્યા છીએ… ${++done}/${jobs.length}`});
-  if(files.length){saveFile(zipStore(files),`halpati-photos-part${pt+1}of${parts}-${day}.zip`);saved++;photos+=files.length}
+  if(rows.length){ // the entries of this part go into the same ZIP as an Excel file (photos are in the folders named by survey ID)
+   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,mkSheet(rows,pt*N+1,false),"Survey");
+   files.unshift({name:`entries-part${pt+1}of${parts}.xlsx`,bytes:new Uint8Array(XLSX.write(wb,{bookType:"xlsx",type:"array"}))});
+   saveFile(zipStore(files),`halpati-entries-and-photos-part${pt+1}of${parts}-${day}.zip`);saved++;photos+=files.length-1}
   await new Promise(r=>setTimeout(r,800));
  }
- m.textContent=`✔ ${saved} ZIP ફાઇલ, ${photos} ફોટા (દરેક ફોલ્ડરનું નામ = સર્વે ID). Downloads ફોલ્ડર જુઓ.`;
+ m.textContent=`✔ ${saved} ZIP ફાઇલ — દરેકમાં entries Excel + ${photos} ફોટા (ફોલ્ડરનું નામ = સર્વે ID). Downloads ફોલ્ડર જુઓ.`;
 }
 $("#xz").onclick=()=>exportZip().catch(e=>$("#xm").textContent="ભૂલ: "+e.message);
 
