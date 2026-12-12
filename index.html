@@ -136,10 +136,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .steps{margin:0;padding-left:20px;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;gap:4px}
 @media (prefers-reduced-motion:no-preference){ .meter span,.bar span{transition:width .25s ease} }
-.lgov{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}.lgin{width:100%;max-width:380px}.lgin input{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
+.lgov{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch}.lgin{width:100%;max-width:380px;margin:auto}.lgin input{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
 </style>
 </head>
 <body>
+<script>
+/* Safety net (plain old JavaScript so it runs even in very old browsers): if the app does not start, tell the surveyor clearly. */
+(function(){
+  var errs=[]; window.addEventListener('error',function(e){ errs.push((e&&e.message||'error')+(e&&e.lineno?' (line '+e.lineno+')':'')); });
+  function bar(bg,html,close){ var d=document.createElement('div'); d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;padding:10px 14px;font:15px/1.4 sans-serif;color:#fff;background:'+bg; d.innerHTML=html+(close?' <span style="float:right;cursor:pointer;font-size:20px" onclick="this.parentNode.remove()">&#10005;</span>':''); document.body.appendChild(d); }
+  var link=location.href.split('#')[0].split('?')[0];
+  setTimeout(function(){ if(window.__appStarted) return;
+    bar('#b3261e','⚠ આ બ્રાઉઝરમાં એપ બરાબર ચાલતી નથી. <b>Google Chrome</b> માં આ લિંક ખોલો:<br><b>'+link+'</b>'+(errs[0]?'<br><small>'+errs[0]+'</small>':''),false); },4000);
+  if(/MiuiBrowser|XiaoMi/i.test(navigator.userAgent)) document.addEventListener('DOMContentLoaded',function(){ bar('#8a5a00','Mi Browser માં લૉગિન/સિંક/ઑફલાઇનમાં સમસ્યા આવી શકે. વધુ સારું: <b>Google Chrome</b> માં આ લિંક ખોલો.',true); });
+})();
+</script>
 <div class="wrap">
   <header class="top">
     <div>
@@ -256,9 +267,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   </main>
 </div>
 <div id="lg" class="lgov" hidden><div class="lgin"><h2>સર્વેયર લૉગિન</h2><p class="note">સર્વર પર ડેટા સિંક કરવા માટે. પહેલી વાર ઈન્ટરનેટ જોઈએ; લૉગિન વગર પણ એન્ટ્રી ફોન પર સેવ થાય છે.</p>
+<p class="msg" id="lm" style="margin:0 0 10px;font-weight:600"></p>
 <input type="text" id="lu" placeholder="લૉગિન ID (તમારો મોબાઈલ નંબર)" autocapitalize="off" autocomplete="username" style="margin-bottom:8px"><input type="password" id="lp" placeholder="રજિસ્ટ્રેશન કોડ" autocapitalize="characters" autocomplete="off">
 <div id="lgReg" hidden style="margin-top:8px"><input type="text" id="rn" placeholder="તમારું પૂરું નામ" style="margin-bottom:8px"><input type="tel" id="rm" placeholder="તમારો મોબાઈલ નંબર (10 અંક) — આ જ તમારો લૉગિન ID" maxlength="10" inputmode="numeric" style="margin-bottom:8px"><input type="text" id="rp" placeholder="રજિસ્ટ્રેશન કોડ (એડમિન પાસેથી મેળવો)" autocapitalize="characters" autocomplete="off" style="margin-bottom:4px"></div>
-<div class="actions" style="margin-top:10px"><button class="btn" id="lgb" type="button">લૉગિન</button><button class="btn ghost" id="lgx" type="button">પછી</button></div><p style="margin-top:10px;text-align:center"><a href="#" id="lgTog" style="color:var(--g,#1D6A55);font-weight:600">નવા સર્વેયર? અહીં રજિસ્ટર કરો</a></p><p class="msg" id="lm" style="margin-top:8px"></p></div></div>
+<div class="actions" style="margin-top:10px"><button class="btn" id="lgb" type="button">લૉગિન</button><button class="btn ghost" id="lgx" type="button">પછી</button></div><p style="margin-top:10px;text-align:center"><a href="#" id="lgTog" style="color:var(--g,#1D6A55);font-weight:600">નવા સર્વેયર? અહીં રજિસ્ટર કરો</a></p></div></div>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script>/* xlsx-js-style 1.2.0-beta @ 2022-04-05T01:40:40.843Z */
@@ -321,7 +333,7 @@ addPh('gps_photo','14','C',true);
 add({k:'house',code:'6',label:'હાલની આવાસની સ્થિતિ',sec:'D',opts:['કાચું','પાકું','જર્જરિત','અર્ધ કાચું']});
 add({k:'kacha',code:'7',label:'કાચા આવાસનું વર્ણન (એકથી વધુ પસંદ કરી શકાય)',sec:'D',type:'multi',opts:['માટી','વાંસ','ગાર','પતરા','દિવાલ','છત'],when:v=>v.house==='કાચું'||v.house==='અર્ધ કાચું'});
 add({k:'dil',code:'8',label:'જો આવાસ જર્જરિત હોય',sec:'D',opts:YN});
-add({k:'dil_year',code:'8',label:'કયા વર્ષમાં',sec:'D',type:'text',sub:true,when:v=>v.dil==='હા'});
+add({k:'dil_year',code:'8',label:'કયા વર્ષમાં (1970 થી 2027)',sec:'D',type:'text',numeric:true,maxlen:4,sub:true,when:v=>v.dil==='હા'});
 add({k:'dil_scheme',code:'8',label:'કઈ યોજના હેઠળ બનાવેલ',sec:'D',type:'text',req:false});
 addPh('dil_doc','8','D');
 add({k:'own',code:'9',label:'આવાસ માલિકી',sec:'D',opts:['1','2']});
@@ -406,6 +418,9 @@ function validate(v){
     if(f.type==='photo'){ if(f.req && !curPhotos.some(p=>p.slot===f.slot)) list.push({k:f.k,msg:'આ ફોટો જરૂરી છે.'}); return; }
     const val=String(v[f.k]==null?'':v[f.k]).trim();
     if(f.req && !val){ list.push({k:f.k,msg:f.type==='radio'?'એક જવાબ પસંદ કરો.':'આ ભરો.'}); return; }
+    if((f.k==='male'||f.k==='female') && val && !(/^\d{1,2}$/.test(val) && +val<=50)) list.push({k:f.k,msg:'0 થી 50 વચ્ચેની સંખ્યા લખો (મોબાઈલ નંબર નહીં).'});
+    if(f.k==='total' && val && +val>50) list.push({k:f.k,msg:'કુલ સભ્યો 50 થી વધુ ન હોઈ શકે — પુરુષ અને સ્ત્રીની સંખ્યા તપાસો.'});
+    if(f.k==='dil_year' && val && !(/^\d{4}$/.test(val) && +val>=1970 && +val<=2027)) list.push({k:f.k,msg:'1970 થી 2027 વચ્ચેનું વર્ષ લખો (દા.ત. 2015).'});
     if((f.k==='mobile'||f.k==='surveyor_mobile') && val && !/^\d{10}$/.test(val)) list.push({k:f.k,msg:'મોબાઈલ નંબર 10 અંકનો લખો.'});
     if(f.k==='gps' && val){ const g=parseGps(val); if(g===null) list.push({k:f.k,msg:'Use latitude, longitude, e.g. 21.1702, 72.8311.'}); else gps=g; }
   });
@@ -448,6 +463,7 @@ function rowToRecord(row,now){
   });
   if(rec.__latitude!==undefined&&rec.__longitude!==undefined&&!rec.gps&&String(rec.__latitude).trim()!==''&&String(rec.__longitude).trim()!=='') rec.gps=String(rec.__latitude).trim()+', '+String(rec.__longitude).trim();
   delete rec.__latitude; delete rec.__longitude;
+  if(any && !rec.survey_id){ if(rec.uid) rec.survey_id=rec.uid; else if(rec.mobile||rec.name) rec.survey_id='IMP-'+(rec.surveyor||'')+'-'+(rec.survey_date||'')+'-'+(rec.mobile||rec.name); }
   if(!any || !rec.survey_id) return null;
   F.forEach(f=>{ if(rec[f.k]==null) rec[f.k]=''; });
   if(!rec.entered_at) rec.entered_at=now.toISOString();
@@ -459,6 +475,9 @@ let XL_NPH=0;
 const PH_AT=COLS.findIndex(c=>c.k==='photo')+1;
 function colOf(k){ const i=COLS.findIndex(c=>c.k===k); return i<0?i:i+(i>=PH_AT?XL_NPH:0); }
 function insPh(arr,f){ return arr.slice(0,PH_AT).concat(Array.from({length:XL_NPH},(_,i)=>f(i))).concat(arr.slice(PH_AT)); }
+// one extra column per income-source option, added at the END of 'All Entries' (nothing else moves)
+const SRC_X=SRC.map(o=>({h:o,f:r=>srcHas(r,o)?o:'-'})).concat([{h:'અન્ય (લખેલ)',f:r=>String(r.src_other||'')||'-'}]);
+const HDR_ROWS=2; // row 1 = big heading 'આવકના સ્ત્રોત' over the option columns, row 2 = column names
 function buildWorkbook(rows,X){
   const SHEET='All Entries';
   const wb=X.utils.book_new();
@@ -470,16 +489,19 @@ function buildWorkbook(rows,X){
   const TITLE={font:{bold:true,sz:14}}, BOLD={font:{bold:true}}, MUTED={font:{italic:true,color:{rgb:'56675E'}}};
 
   // Sheet 1: All Entries
-  const aoa=[insPh(COLS.map(c=>c.header),i=>'ફોટો: '+SLOTS[i].l)].concat(rows.map(r=>insPh(rowValues(r),()=>'')));
+  const head=insPh(COLS.map(c=>c.header),i=>'ફોટો: '+SLOTS[i].l).concat(SRC_X.map(x=>x.h));
+  const SRC0=COLS.length+XL_NPH, grp=head.map(()=>null); grp[SRC0]='આવકના સ્ત્રોત';
+  const aoa=[grp,head].concat(rows.map(r=>insPh(rowValues(r),()=>'').concat(SRC_X.map(x=>x.f(r)))));
   const ws1=X.utils.aoa_to_sheet(aoa);
-  aoa[0].forEach((h,i)=>{const a=X.utils.encode_cell({r:0,c:i}); if(ws1[a]) ws1[a].s=HDR;});
+  head.forEach((h,i)=>{const a=X.utils.encode_cell({r:1,c:i}); if(ws1[a]) ws1[a].s=HDR;});
+  { const a=X.utils.encode_cell({r:0,c:SRC0}); if(ws1[a]) ws1[a].s=Object.assign({},HDR,{alignment:{vertical:'center',horizontal:'center'},font:{bold:true,sz:13,color:{rgb:'FFFFFF'}}}); ws1['!merges']=[{s:{r:0,c:SRC0},e:{r:0,c:SRC0+SRC_X.length-1}}]; }
   ws1['!cols']=insPh(COLS.map(c=>{
     const f=c.f; let w=16;
     if(!f) w=18; else if(f.type==='textarea') w=38; else if(f.k==='survey_id') w=16; else if(f.type==='text') w=22; else if(f.opts) w=Math.max(14,Math.min(26,Math.max.apply(null,f.opts.map(o=>o.length))+4));
     return {wch:w};
-  }),()=>({wch:30}));
-  ws1['!rows']=[{hpt:48}];
-  ws1['!autofilter']={ref:'A1:'+colLetter(COLS.length-1+XL_NPH)+String(Math.max(2,rows.length+1))};
+  }),()=>({wch:30})).concat(SRC_X.map(()=>({wch:16})));
+  ws1['!rows']=[{hpt:24},{hpt:48}];
+  ws1['!autofilter']={ref:'A2:'+colLetter(COLS.length-1+XL_NPH+SRC_X.length)+String(Math.max(3,rows.length+2))};
 
   // Sheet 2: Summary
   const ws2={}; const merges=[]; let maxR=0;
@@ -667,7 +689,7 @@ function fieldHtml(f){
     ctl='<textarea id="'+id+'" rows="3"></textarea>';
   } else {
     const t=f.type==='date'?'date':(f.type==='tel'?'tel':'text');
-    const extra=(f.type==='num'||f.type==='tel'?' inputmode="numeric"':'')+(f.type==='tel'?' maxlength="10"':'')+(f.mono?' class="mono"':'')+(f.ro?' readonly':'');
+    const extra=(f.type==='num'||f.type==='tel'||f.numeric?' inputmode="numeric"':'')+(f.type==='tel'?' maxlength="10"':'')+(f.maxlen?' maxlength="'+f.maxlen+'"':'')+(f.mono?' class="mono"':'')+(f.ro?' readonly':'');
     ctl='<input type="'+t+'" id="'+id+'" autocomplete="off"'+extra+'>';
     if(f.k==='gps') ctl='<div class="idrow">'+ctl+'<button class="btn small" type="button" id="getGps">Tap to get location</button></div><div class="hint" id="gpsMsg" role="status"></div><a class="hint" id="gpsMap" target="_blank" rel="noopener" hidden>Check this point on Google Maps (needs internet)</a><div id="gpsHelp" class="gpshelp" hidden><b>No location here? Use one of these:</b><ol><li><b>Take the Place photo below with the camera.</b> If the phone camera saves location (Camera settings &gt; Save location / Location tags ON), the location is filled in from the photo automatically.</li><li><b>Copy it from Google Maps:</b> tap <a href="https://www.google.com/maps" target="_blank" rel="noopener">Open Google Maps</a>, press and hold on your blue dot until a red pin drops, then copy the numbers shown at the top (like 21.17021, 72.83112). Come back and paste them in the box above.</li></ol></div>';
     if(f.k==='survey_id') ctl='<div class="idrow">'+ctl+'<button class="btn ghost small" type="button" id="newId">New ID</button></div>';
@@ -1207,7 +1229,7 @@ async function workbookBlob(rows,photoMap,onStep,opts){
       const r=rows[ri], bl=photoMap.get(lc(r.survey_id)); if(!bl||!bl.length) continue;
       const imgs=[];
       for(let bi=0;bi<bl.length;bi++){ const b=bl[bi]; try{ const im=await excelImage(b); im.slot=slotIdx(b,bi); imgs.push(im); }catch(e){} done++; if(onStep) onStep(done,total); }
-      if(imgs.length) list.push({rec:r,row:ri+1,imgs:imgs});
+      if(imgs.length) list.push({rec:r,row:ri+HDR_ROWS,imgs:imgs});
     }
   }
   XL_NPH=list.length?SLOTS.length:0;
@@ -1256,10 +1278,14 @@ async function readEntriesFromFile(file){
   const buf=await new Promise((res,rej)=>{const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsArrayBuffer(file);});
   const wb=XLSX.read(buf,{type:'array'});
   const ws=wb.Sheets['All Entries']||wb.Sheets[wb.SheetNames[0]];
-  const json=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true});
+  // find the real header row (a title line above the table is skipped)
+  const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+  let hr=0,best=-1; for(let i=0;i<Math.min(aoa.length,15);i++){ const n=(aoa[i]||[]).filter(h=>h!==''&&headerKey(h)).length; if(n>best){best=n;hr=i;} }
+  const json=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true,range:hr});
   const now=new Date(), recs=[]; let bad=0;
   json.forEach(r=>{const rec=rowToRecord(r,now); if(rec) recs.push(rec); else bad++;});
-  return {recs:recs,bad:bad,total:json.length,photos:readPhotosFromBuf(buf,wb)};
+  const heads=(aoa[hr]||[]).filter(h=>h!=='').slice(0,8).map(String);
+  return {recs:recs,bad:bad,total:json.length,heads:heads,photos:readPhotosFromBuf(buf,wb)};
 }
 async function onRestore(file){
   if(!file) return;
@@ -1292,7 +1318,7 @@ async function addToMerge(file){
       else if(sig(cur)===sig(rec)){ row.same++; }
       else { row.diff++; merge.conflicts.push(rec.survey_id); }
     });
-    if(r.bad) row.note=r.bad+' rows without a survey ID were ignored';
+    if(r.bad) row.note=r.bad+' rows without a survey ID were ignored. Headers read: '+r.heads.join(' | ');
     if(!r.total) row.note='No rows found. Is this a file downloaded from this form?';
   }catch(e){ row.note='Could not be read as an Excel file'; }
   merge.report.push(row);
@@ -1346,6 +1372,7 @@ function showTab(name){
 }
 
 function start(){
+  try{ bindLogin(); }catch(e){}
   storageOk=testStorage();
   try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   renderForm();
@@ -1389,7 +1416,10 @@ const PROF=()=>lsGet('hb_prof',null);
 const SS=()=>lsGet('hb_sess',null);
 const cfgOk=()=>CFG.url&&CFG.key&&!/YOUR-|PASTE-/.test(CFG.url+CFG.key);
 async function authReq(path,body){
-  const r=await fetch(CFG.url+path,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),25000); let r;
+  try{ r=await fetch(CFG.url+path,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal}); }
+  catch(e){ throw new Error(e&&e.name==='AbortError'?'ઈન્ટરનેટ ખૂબ ધીમું છે — થોડી વાર પછી ફરી પ્રયત્ન કરો':'સર્વર સુધી પહોંચાયું નહીં — ઈન્ટરનેટ તપાસો'); }
+  finally{ clearTimeout(tm); }
   const j=await r.json().catch(()=>({})); if(!r.ok){ const e=new Error(j.error_description||j.msg||j.message||('HTTP '+r.status)); e.status=r.status; throw e; } return j;
 }
 const keepSess=j=>lsSet('hb_sess',{at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000,uid:(j.user&&j.user.id)||(SS()||{}).uid});
@@ -1431,8 +1461,9 @@ async function doRegister(){
   await doLogin();
 }
 async function doLogin(){
-  let u=$('lu').value.trim().toLowerCase(); const p=$('lp').value; if(!u||!p) return;
-  if(u.indexOf('@')<0) u+='@halpati.survey'; $('lm').textContent='…';
+  let u=$('lu').value.trim().toLowerCase(); const p=$('lp').value;
+  if(!u||!p){ $('lm').textContent='ID (મોબાઈલ નંબર) અને રજિસ્ટ્રેશન કોડ બંને લખો'; return; }
+  if(u.indexOf('@')<0) u+='@halpati.survey'; $('lm').textContent='લૉગિન થઈ રહ્યું છે… રાહ જુઓ'; const lb=$('lgb'), lbt=lb.textContent; lb.disabled=true; lb.textContent='…';
   try{
     let j; try{ j=await authReq('/auth/v1/token?grant_type=password',{email:u,password:pw(p)}); }catch(e1){ j=await authReq('/auth/v1/token?grant_type=password',{email:u,password:p}); } keepSess(j);
     const r=await fetch(CFG.url+'/rest/v1/surveyors?select=code,name,mobile,is_admin&user_id=eq.'+j.user.id,{headers:await H()}); const a=await r.json();
@@ -1444,14 +1475,16 @@ async function doLogin(){
     if(!$('f_surveyor_mobile').value&&a[0].mobile) setVal('surveyor_mobile',a[0].mobile);
     updSync(); sync(true);
   }catch(e){ $('lm').textContent=navigator.onLine?('લૉગિન ન થયું: '+e.message):'લૉગિન માટે ઈન્ટરનેટ જોઈએ'; }
+  finally{ lb.disabled=false; lb.textContent=lbt; }
 }
 const tx0=v=>(v===''||v==null||v==='N/A')?null:String(v);
+const ni0=v=>{ const x=nn0(v); return (x!=null&&Number.isInteger(x)&&x>=0&&x<=999)?x:null; };
 const nn0=v=>{ if(v===''||v==null||v==='N/A') return null; const x=Number(v); return isNaN(x)?null:x; };
 const arr0=v=>String(v||'').split(/\s*,\s*/).filter(x=>x&&x!=='N/A');
 function toRow(e,pr){
   const g=/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(String(e.gps||'')), raw=Object.assign({},e); delete raw.rid; delete raw.up;
   return {uid:e.uid,survey_id:tx0(e.survey_id),survey_date:tx0(e.survey_date),surveyor_code:e.scode||pr.code,surveyor_name:tx0(e.surveyor),surveyor_mobile:tx0(e.surveyor_mobile),
-    name:tx0(e.name),mobile:tx0(e.mobile),male:nn0(e.male),female:nn0(e.female),total:nn0(e.total),caste:tx0(e.caste),consent:tx0(e.consent),consent_rel:tx0(e.consent_rel),
+    name:tx0(e.name),mobile:tx0(e.mobile),male:ni0(e.male),female:ni0(e.female),total:ni0(e.total),caste:tx0(e.caste),consent:tx0(e.consent),consent_rel:tx0(e.consent_rel),
     district:tx0(e.district),taluka:tx0(e.taluka),village:tx0(e.village),house:tx0(e.house),kacha:arr0(e.kacha),dil:tx0(e.dil),dil_year:tx0(e.dil_year),dil_scheme:tx0(e.dil_scheme),
     own:tx0(e.own),land_type:tx0(e.land_type),land_area:tx0(e.land_area),elig:tx0(e.elig),elig_why:tx0(e.elig_why),income:nn0(e.income),src:arr0(e.src),src_other:tx0(e.src_other),
     gps_lat:g?+g[1]:null,gps_lng:g?+g[2]:null,other:tx0(e.other),other_why:tx0(e.other_why),
@@ -1460,7 +1493,7 @@ function toRow(e,pr){
 }
 async function pushOne(e,pr){
   const uid=SS().uid; const up=Object.assign({},e.up||{});
-  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){}
+  let bl=[]; try{ bl=await phGet(e.rid); }catch(x){ throw new Error('ફોટા વાંચી શકાયા નથી — ફરી પ્રયત્ન થશે'); }
   for(let i=0;i<bl.length;i++){
     const key=slotKey(bl[i],i), path=uid+'/'+e.uid+'/'+key+'.jpg';
     const res=await fetch(CFG.url+'/storage/v1/object/survey-photos/'+path,{method:'POST',headers:await H({'Content-Type':'image/jpeg','x-upsert':'true'}),body:bl[i]});
@@ -1492,28 +1525,35 @@ async function sync(manual){
   syncing=true; const pr=PROF();
   try{
     await pullVillages(manual);
-    const list=entries.filter(e=>!e.synced&&(!e.scode||e.scode===pr.code)); let i=0;
+    const list=entries.filter(e=>!e.synced&&(!e.scode||e.scode===pr.code)); let i=0; const bad=[];
     for(const e of list){
       syncMsg='સિંક થઈ રહ્યું છે '+(++i)+'/'+list.length+'…'; updSync();
       if(!e.uid){ e.uid=uuid(); persist(); }
       if(!e.scode){ e.scode=pr.code; persist(); }
-      await pushOne(e,pr);
+      try{ await pushOne(e,pr); }
+      catch(err){ if(/^સર્વર 4(00|22)/.test((err&&err.message)||'')){ bad.push((e.survey_id||'?')+': '+err.message.slice(0,70)); continue; } throw err; }
     }
-    syncMsg=list.length?('✔ '+list.length+' એન્ટ્રી સર્વર પર સેવ'):''; 
+    syncMsg=list.length?('✔ '+(list.length-bad.length)+' એન્ટ્રી સર્વર પર સેવ'+(bad.length?'. ⚠ '+bad.length+' માં ભૂલ — એન્ટ્રી ખોલી સુધારો: '+bad.slice(0,2).join(' | '):'')):''; 
   }catch(e){ syncMsg='સિંક અટક્યું ('+((e&&e.message)||'error')+') — ફરી પ્રયત્ન થશે'; }
   syncing=false; updSync(); renderSummary(); updateBanner(); setTimeout(()=>{ syncMsg=''; updSync(); },6000);
 }
-function startSync(){
+let loginBound=false;
+function bindLogin(){ // login buttons are attached first and on their own, so they work even if something else on the page fails
+  if(loginBound) return; loginBound=true;
   $('syncBtn').addEventListener('click',()=>{ if(!SS()||!PROF()) showLogin(); else sync(true); });
   $('lgb').addEventListener('click',()=>{ regMode?doRegister():doLogin(); }); $('lgTog').addEventListener('click',ev=>{ ev.preventDefault(); setRegMode(!regMode); }); $('lgx').addEventListener('click',()=>{ $('lg').hidden=true; });
   $('lp').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+}
+function startSync(){
+  try{ new MutationObserver(()=>{ try{ $('lm').scrollIntoView({block:'nearest'}); }catch(e){} }).observe($('lm'),{childList:true,characterData:true,subtree:true}); }catch(e){}
+  bindLogin();
   $('srvSync').addEventListener('click',()=>{ if(!SS()||!PROF()) showLogin(); else sync(true); });
   window.addEventListener('online',()=>sync());
   setInterval(()=>sync(),5*60e3);
   updSync(); setTimeout(()=>sync(),1500);
 }
 
-start();
+start(); window.__appStarted=true;
 })();
 </script>
 <script>
